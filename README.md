@@ -222,7 +222,7 @@ would.
 Environment only: `FACTORY_ID` (default `dumbo-factory-local`; core keys registrations by instance id, so it must differ from the Dumbo channel's `CHANNEL_ID`), `LOGOS_CORE_BASE_URL` (the channel's, with the same TLS settings:
 builds upload their page to core), `LOG_FORMAT` (`json`
 or `text`), and core's RabbitMQ: `RABBITMQ_HOST`, `RABBITMQ_PORT`,
-`RABBITMQ_USER`, `RABBITMQ_PASSWORD` (required), `RABBITMQ_VHOST`, with the
+`RABBITMQ_USER`, `RABBITMQ_PASSWORD` (required), `RABBITMQ_VHOST`, `RABBITMQ_TLS` (`true`: AMQP over TLS, port 5671 by default, to core's front from another host, trusting its certificate as `LOGOS_CORE_CA_FILE`, `LOGOS_CORE_CERT_SHA256` or `LOGOS_CORE_TLS_INSECURE` say), with the
 channel's defaults.
 
 Management: `log_level` (live), beside factory-core's builds section
