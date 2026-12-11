@@ -207,3 +207,72 @@ func TestPageUpload(t *testing.T) {
 		t.Fatalf("a chunk not asked for: %v", byType(t, msg))
 	}
 }
+
+func TestDownloadMaxRate(t *testing.T) {
+	url := startPage(t, request(t, "POST"))
+	var session [16]byte
+	copy(session[:], taskID())
+	dir := t.TempDir()
+	const rate = 8192
+	body := randomFile(t, dir, "capped.bin", rate+1000)
+
+	_, msg := call(t, url, "POST", session, testKeys, protocol.TaskItem{
+		T:    protocol.ItemTask,
+		Task: taskID(),
+		Cmd:  opDownload,
+		Args: protocol.Args{1: filepath.Join(dir, "capped.bin"), 2: uint64(rate)},
+	})
+	var c protocol.ChunkItem
+	one(t, msg, protocol.ItemChunk, &c)
+	if len(c.Data) != rate {
+		t.Fatalf("first chunk size = %d, want %d", len(c.Data), rate)
+	}
+	next := uint64(len(c.Data))
+	_, msg = call(t, url, "POST", session, testKeys, protocol.AckItem{T: protocol.ItemAck, Xfer: c.Xfer, Next: &next, Ctx: c.Ctx})
+	var c2 protocol.ChunkItem
+	one(t, msg, protocol.ItemChunk, &c2)
+	if len(c2.Data) != 1000 || !bytes.Equal(append(c.Data, c2.Data...), body) {
+		t.Fatalf("second chunk mismatch: len %d", len(c2.Data))
+	}
+}
+
+func TestUploadHeldAck(t *testing.T) {
+	url := startPage(t, request(t, "POST"))
+	var session [16]byte
+	copy(session[:], taskID())
+	dir := t.TempDir()
+	body := []byte("hello capped upload")
+	sum := sha256.Sum256(body)
+	xfer := taskID()
+	offer := protocol.FileOffer{Xfer: xfer, Name: "held.bin", Size: uint64(len(body)), SHA256: sum[:]}
+
+	ask := func(msg *protocol.MinionMessage) protocol.AckItem {
+		t.Helper()
+		for _, raw := range byType(t, msg)[protocol.ItemAck] {
+			var a protocol.AckItem
+			if protocol.UnmarshalCBOR(raw, &a) == nil && a.Xfer != nil {
+				return a
+			}
+		}
+		t.Fatalf("no ask in %v", byType(t, msg))
+		return protocol.AckItem{}
+	}
+
+	_, msg := call(t, url, "POST", session, testKeys, protocol.TaskItem{
+		T:    protocol.ItemTask,
+		Task: taskID(),
+		Cmd:  opUpload,
+		Args: protocol.Args{1: offer, 2: dir, 4: uint64(4096)},
+	})
+	a := ask(msg)
+	if a.Next == nil || *a.Next != 0 {
+		t.Fatalf("first ask: %+v", a)
+	}
+	// Core held the pull, then releases it with ack {xfer, next: 0} without hold.
+	zero := uint64(0)
+	_, msg = call(t, url, "POST", session, testKeys, protocol.AckItem{T: protocol.ItemAck, Xfer: xfer, Next: &zero, Ctx: a.Ctx})
+	a = ask(msg)
+	if a.Next == nil || *a.Next != 0 {
+		t.Fatalf("re-ask after hold release: %+v", a)
+	}
+}

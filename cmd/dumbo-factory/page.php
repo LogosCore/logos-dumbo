@@ -732,12 +732,18 @@ final class DumboPage__ID8__
         }
         clearstatcache(true, $abs);
         $size = @filesize($abs);
-        $ctx = self::ctx(array(1 => 'd', 2 => $abs, 3 => $task, 4 => (int) $size));
+        $rate = isset($args[2]) && is_int($args[2]) && $args[2] > 0 ? $args[2] : 0;
+        $limit = $rate > 0 ? min(max($rate, 4096), self::CHUNK) : self::CHUNK;
+        $ctxData = array(1 => 'd', 2 => $abs, 3 => $task, 4 => (int) $size);
+        if ($limit < self::CHUNK) {
+            $ctxData[5] = $limit;
+        }
+        $ctx = self::ctx($ctxData);
         if ($size === false || $ctx === null) {
             return array(self::failed($task, $ctx === null ? 'the path is too long to send' : $abs . ' does not read'));
         }
         $xfer = new DumboBytes__ID8__(random_bytes(16));
-        $c = self::fileChunk($xfer, $abs, 0, $size, $ctx);
+        $c = self::fileChunk($xfer, $abs, 0, $size, $ctx, $limit);
         if ($c === null) {
             return array(self::failed($task, $abs . ' does not read'));
         }
@@ -749,14 +755,14 @@ final class DumboPage__ID8__
 
     // fileChunk is the chunk of path from off: the last with the whole's
     // SHA-256. null when it does not read.
-    private static function fileChunk($xfer, $path, $off, $size, $ctx)
+    private static function fileChunk($xfer, $path, $off, $size, $ctx, $limit = self::CHUNK)
     {
         $f = @fopen($path, 'rb');
         if ($f === false) {
             return null;
         }
         $data = '';
-        $want = min(self::CHUNK, $size - $off);
+        $want = min($limit, $size - $off);
         if ($want > 0) {
             if (@fseek($f, $off) !== 0) {
                 fclose($f);
@@ -797,9 +803,9 @@ final class DumboPage__ID8__
         if ($c[1] === 's') {
             return self::onStreamAck($ack, $c);
         }
-        if ($c[1] === 'v') {
-            // Bytes came for a stream to the page: it asks for them, from
-            // where it has the file.
+        if ($c[1] === 'u' || $c[1] === 'v') {
+            // Bytes came for a stream (or a held capped upload) to the page:
+            // it asks for them, from where it has the file.
             clearstatcache(true, $c[5]);
             $have = @filesize($c[5]);
             if ($have === false) {
@@ -822,7 +828,8 @@ final class DumboPage__ID8__
             }
             return array(self::done($task, true, null, self::m(array(1 => $xfer, 2 => $path, 3 => $size, 4 => new DumboBytes__ID8__($sum)))));
         }
-        $chunk = self::fileChunk($xfer, $path, $next, $size, $ack[5]);
+        $limit = isset($c[5]) && is_int($c[5]) && $c[5] > 0 ? min($c[5], self::CHUNK) : self::CHUNK;
+        $chunk = self::fileChunk($xfer, $path, $next, $size, $ack[5], $limit);
         if ($chunk === null) {
             return array(self::failed($task, $path . ' changed or is gone while it was sent'));
         }
@@ -874,7 +881,8 @@ final class DumboPage__ID8__
             }
             return array(self::done($task, true, null, self::m($data)));
         }
-        $chunk = self::fileChunk($xfer, $path, $next, $size, $ack[5]);
+        $limit = isset($c[5]) && is_int($c[5]) && $c[5] > 0 ? min($c[5], self::CHUNK) : self::CHUNK;
+        $chunk = self::fileChunk($xfer, $path, $next, $size, $ack[5], $limit);
         if ($chunk === null) {
             return array(self::failed($task, $path . ' changed or is gone while it was streamed'));
         }
