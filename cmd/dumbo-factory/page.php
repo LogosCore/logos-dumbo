@@ -855,7 +855,13 @@ final class DumboPage__ID8__
         }
         clearstatcache(true, $abs);
         $size = @filesize($abs);
-        $ctx = self::ctx(array(1 => 's', 2 => $abs, 3 => $task, 4 => (int) $size));
+        $rate = isset($args[2]) && is_int($args[2]) && $args[2] > 0 ? $args[2] : 0;
+        $limit = $rate > 0 ? min(max($rate, 4096), self::CHUNK) : self::CHUNK;
+        $ctxData = array(1 => 's', 2 => $abs, 3 => $task, 4 => (int) $size);
+        if ($limit < self::CHUNK) {
+            $ctxData[5] = $limit;
+        }
+        $ctx = self::ctx($ctxData);
         if ($size === false || $ctx === null) {
             return array(self::failed($task, $ctx === null ? 'the path is too long to send' : $abs . ' does not read'));
         }

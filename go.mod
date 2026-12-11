@@ -6,7 +6,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/logoscore/logos-golang-channel-core/v3 v3.12.1
 	github.com/logoscore/logos-golang-module-core v0.5.1
-	github.com/logoscore/logos-golang-protocol v0.80.0
+	github.com/logoscore/logos-golang-protocol v0.81.0
 )
 
 require (

@@ -88,6 +88,8 @@ var buildSchema = protocol.BuildSchema{
 					Description: "Where it goes on the server. A folder takes a picked file under its own name; with curl, name the file."},
 				{Key: "overwrite", Num: 3, Type: protocol.FieldBool, Label: "Overwrite", Default: false, Order: 3,
 					Description: "Replace a file already there."},
+				{Key: protocol.ParamMaxRate, Num: 4, Type: protocol.FieldBytes, Label: "Max speed", Unit: "B/s", Min: 0, Default: 0, Order: 4,
+					Description: "The most the file moves, bytes a second; 0 for no cap."},
 			},
 		},
 		{
